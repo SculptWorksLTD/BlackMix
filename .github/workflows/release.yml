@@ -82,8 +82,13 @@ jobs:
           export PYTHONPATH="$APP/Resources/app"
           mkdir -p "$RUNNER_TEMP/prova" && cd "$RUNNER_TEMP/prova"
           "$APP/Resources/python/bin/python3" "$SRC/strumenti/crea_progetto_prova.py"
-          "$APP/Resources/python/bin/python3" -m blackmix.cli "Canzone Prova.logicx" -o mix.wav
-          test -s mix.wav
+          export BLACKMIX_OUT="$RUNNER_TEMP/prova/out" BLACKMIX_DATA="$RUNNER_TEMP/prova/dati"
+          # i moduli compilati non si avviano con "python -m": si chiama la funzione
+          "$APP/Resources/python/bin/python3" -c 'import sys; from blackmix.cli import main; sys.exit(main(["Canzone Prova.logicx", "--artista", "Prova"]))'
+          ls -l "$BLACKMIX_OUT/Canzone Prova"
+          test -s "$BLACKMIX_OUT/Canzone Prova/01"*" - streaming.wav"
+          test -s "$BLACKMIX_OUT/Canzone Prova/01"*" - CD.wav"
+          test -s "$BLACKMIX_OUT/Canzone Prova/riepilogo.txt"
           # nessun sorgente leggibile dentro l'app
           ! ls "$APP/Resources/app/blackmix/" | grep -v -e '^__init__.py$' -e '^__main__.py$' | grep '\.py$'
 
