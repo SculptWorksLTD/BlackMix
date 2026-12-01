@@ -1,8 +1,8 @@
 # BlackMix
 
 Mix e master automatici per Mac di canzoni registrate in multitraccia.
-Apri un progetto **Logic Pro** (`.logicx`), un **AAF** esportato da Logic o una cartella di tracce:
-BlackMix riconosce strumenti, tempo, tonalità, strofe e ritornelli e **genere**, e crea più
+In Logic esporti tutte le tracce (File › Esporta › Tutte le tracce come file audio) e apri la cartella:
+BlackMix riconosce strumenti, voci, voci da film ed effetti sonori, tempo, tonalità, strofe e ritornelli e **genere**, e crea più
 **versioni finali** da ascoltare a confronto, ognuna pronta per lo **streaming** e per il **CD**.
 
 ## Scarica

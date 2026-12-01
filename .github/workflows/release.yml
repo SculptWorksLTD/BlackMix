@@ -84,7 +84,7 @@ jobs:
           "$APP/Resources/python/bin/python3" "$SRC/strumenti/crea_progetto_prova.py"
           export BLACKMIX_OUT="$RUNNER_TEMP/prova/out" BLACKMIX_DATA="$RUNNER_TEMP/prova/dati"
           # i moduli compilati non si avviano con "python -m": si chiama la funzione
-          "$APP/Resources/python/bin/python3" -c 'import sys; from blackmix.cli import main; sys.exit(main(["Canzone Prova.logicx", "--artista", "Prova"]))'
+          "$APP/Resources/python/bin/python3" -c 'import sys; from blackmix.cli import main; sys.exit(main(["Canzone Prova", "--artista", "Prova"]))'
           ls -l "$BLACKMIX_OUT/Canzone Prova"
           test -s "$BLACKMIX_OUT/Canzone Prova/01"*" - streaming.wav"
           test -s "$BLACKMIX_OUT/Canzone Prova/01"*" - CD.wav"
