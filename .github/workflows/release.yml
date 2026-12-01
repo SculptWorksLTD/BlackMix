@@ -90,6 +90,9 @@ jobs:
           test -s "$BLACKMIX_OUT/Canzone Prova/01"*" - CD.wav"
           test -s "$BLACKMIX_OUT/Canzone Prova/riepilogo.txt"
           # nessun sorgente leggibile dentro l'app
+          # l'avvio vero dell'app passa da boot.py: deve trovare il codice del pacchetto
+          test -s "$APP/Resources/RUNTIME"
+          BLACKMIX_DATA="$RUNNER_TEMP/prova/dati" "$APP/Resources/python/bin/python3" -c "import runpy, sys; m = runpy.run_path('$APP/Resources/app/boot.py', run_name='boot'); print('scelta:', m['choose'](m['overlay_root'](), open('$APP/Resources/RUNTIME').read().strip(), '0.0.1'))"
           ! ls "$APP/Resources/app/blackmix/" | grep -v -e '^__init__.py$' -e '^__main__.py$' | grep '\.py$'
 
       - name: Test automatici (sorgenti, finestra compresa)
@@ -103,7 +106,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: BlackMix-${{ env.VERSION }}-${{ matrix.arch }}
-          path: ${{ env.SRC }}/build/*.pkg
+          path: |
+            ${{ env.SRC }}/build/*.pkg
+            ${{ env.SRC }}/build/*-aggiornamento-*.zip
 
   release:
     needs: [prepara, build]
@@ -119,13 +124,15 @@ jobs:
       - name: Pubblica la release
         run: |
           ls -lh dist
-          gh release create "v$VERSION" dist/*.pkg --target "$GITHUB_SHA" -R "$GITHUB_REPOSITORY" \
+          gh release create "v$VERSION" dist/*.pkg dist/*.zip --target "$GITHUB_SHA" -R "$GITHUB_REPOSITORY" \
             --title "BlackMix $VERSION" \
             --notes "Scarica il pacchetto giusto per il tuo Mac:
           - **arm64**: Mac con Apple Silicon (M1, M2, M3…), macOS 12.3 o successivo
           - **x86_64**: Mac con processore Intel, macOS 10.15 Catalina o successivo
 
-          Chi ha già BlackMix installato riceve l'aggiornamento direttamente dall'app."
+          Chi ha già BlackMix installato riceve l'aggiornamento direttamente dall'app, da solo:
+          i file *-aggiornamento-*.zip sono gli aggiornamenti leggeri (solo il codice, pochi MB) che l'app
+          scarica e installa automaticamente quando non serve il pacchetto completo."
       - name: Cancella le release vecchie (resta solo l'ultima)
         run: |
           gh release list -R "$GITHUB_REPOSITORY" --limit 100 --json tagName --jq '.[].tagName' \
