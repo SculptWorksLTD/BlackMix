@@ -1,0 +1,4 @@
+build/*
+!build/src.enc
+!build/panns_mobilenetv2.npz
+.DS_Store

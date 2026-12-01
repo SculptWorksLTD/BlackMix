@@ -1,0 +1,139 @@
+name: Build e release
+
+# Costruisce i pacchetti .pkg per Mac dai sorgenti cifrati (build/src.enc):
+#   arm64  - Apple Silicon, macOS 12.3 o successivo
+#   x86_64 - Intel, macOS 10.15 Catalina o successivo
+# Parte solo se VERSION indica una versione non ancora pubblicata.
+# Dopo la pubblicazione cancella le release vecchie: resta solo l'ultima.
+on:
+  push:
+    branches: [main]
+    paths: ["VERSION", "build/src.enc", ".github/workflows/release.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  prepara:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      skip: ${{ steps.v.outputs.skip }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: v
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V="$(tr -d ' \r\n' < VERSION)"
+          SKIP=false
+          if gh release view "v$V" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "La versione $V e' gia' pubblicata: niente da fare."
+            SKIP=true
+          fi
+          { echo "version=$V"; echo "skip=$SKIP"; } >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: prepara
+    if: needs.prepara.outputs.skip != 'true'
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - runner: macos-latest
+            arch: arm64
+          - runner: macos-15-intel
+            arch: x86_64
+    runs-on: ${{ matrix.runner }}
+    env:
+      VERSION: ${{ needs.prepara.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Decifra i sorgenti
+        env:
+          SOURCE_KEY: ${{ secrets.SOURCE_KEY }}
+        run: |
+          [ -n "$SOURCE_KEY" ] || { echo "Manca il segreto SOURCE_KEY"; exit 1; }
+          KEY="$(printf '%s' "$SOURCE_KEY" | tr -d ' \r\n')"; export KEY
+          mkdir -p "$RUNNER_TEMP/src"
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:KEY -in build/src.enc \
+            | tar -xzf - -C "$RUNNER_TEMP/src"
+          mkdir -p "$RUNNER_TEMP/src/modelli"
+          cp build/panns_mobilenetv2.npz "$RUNNER_TEMP/src/modelli/"
+          echo "SRC=$RUNNER_TEMP/src" >> "$GITHUB_ENV"
+
+      - name: Installa uv
+        run: |
+          curl -LsSf https://astral.sh/uv/install.sh | sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Costruisci app e pacchetto
+        run: bash "$SRC/packaging/build_pkg.sh" "$VERSION"
+
+      - name: Prova un mix con l'app costruita
+        run: |
+          APP="$SRC/build/root/BlackMix.app/Contents"
+          export PYTHONPATH="$APP/Resources/app"
+          mkdir -p "$RUNNER_TEMP/prova" && cd "$RUNNER_TEMP/prova"
+          "$APP/Resources/python/bin/python3" "$SRC/strumenti/crea_progetto_prova.py"
+          "$APP/Resources/python/bin/python3" -m blackmix.cli "Canzone Prova.logicx" -o mix.wav
+          test -s mix.wav
+          # nessun sorgente leggibile dentro l'app
+          ! ls "$APP/Resources/app/blackmix/" | grep -v -e '^__init__.py$' -e '^__main__.py$' | grep '\.py$'
+
+      - name: Test automatici (sorgenti, finestra compresa)
+        run: |
+          PY="$SRC/build/root/BlackMix.app/Contents/Resources/python/bin/python3"
+          TESTENV="$RUNNER_TEMP/testenv"
+          "$PY" -m venv --without-pip --system-site-packages "$TESTENV"
+          uv pip install --python "$TESTENV/bin/python" -q pytest
+          cd "$SRC" && "$TESTENV/bin/python" -m pytest -q -rs tests
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BlackMix-${{ env.VERSION }}-${{ matrix.arch }}
+          path: ${{ env.SRC }}/build/*.pkg
+
+  release:
+    needs: [prepara, build]
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ needs.prepara.outputs.version }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Pubblica la release
+        run: |
+          ls -lh dist
+          gh release create "v$VERSION" dist/*.pkg --target "$GITHUB_SHA" -R "$GITHUB_REPOSITORY" \
+            --title "BlackMix $VERSION" \
+            --notes "Scarica il pacchetto giusto per il tuo Mac:
+          - **arm64**: Mac con Apple Silicon (M1, M2, M3…), macOS 12.3 o successivo
+          - **x86_64**: Mac con processore Intel, macOS 10.15 Catalina o successivo
+
+          Chi ha già BlackMix installato riceve l'aggiornamento direttamente dall'app."
+      - name: Cancella le release vecchie (resta solo l'ultima)
+        run: |
+          gh release list -R "$GITHUB_REPOSITORY" --limit 100 --json tagName --jq '.[].tagName' \
+          | while read -r t; do
+              if [ "$t" != "v$VERSION" ]; then
+                echo "Cancello $t"
+                gh release delete "$t" -R "$GITHUB_REPOSITORY" --yes --cleanup-tag
+              fi
+            done
+          # tag rimasti senza release
+          git ls-remote --tags "https://github.com/$GITHUB_REPOSITORY" | awk '{print $2}' | sed 's|refs/tags/||; s|\^{}||' | sort -u \
+          | while read -r t; do
+              if [ "$t" != "v$VERSION" ]; then
+                gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/tags/$t" >/dev/null 2>&1 && echo "Tag $t cancellato" || true
+              fi
+            done
