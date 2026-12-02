@@ -103,6 +103,19 @@ jobs:
           uv pip install --python "$TESTENV/bin/python" -q pytest
           cd "$SRC" && "$TESTENV/bin/python" -m pytest -q -rs tests
 
+      - name: Fotografie della finestra (controllo dell'interfaccia)
+        continue-on-error: true
+        run: |
+          PY="$RUNNER_TEMP/testenv/bin/python"
+          cd "$SRC" && "$PY" strumenti/foto_finestra.py "$RUNNER_TEMP/foto"
+
+      - uses: actions/upload-artifact@v4
+        continue-on-error: true
+        with:
+          name: foto-${{ matrix.arch }}
+          path: ${{ runner.temp }}/foto/*.png
+          retention-days: 3
+
       - uses: actions/upload-artifact@v4
         with:
           name: BlackMix-${{ env.VERSION }}-${{ matrix.arch }}

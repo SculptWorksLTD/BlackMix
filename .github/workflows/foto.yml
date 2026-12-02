@@ -1,0 +1,37 @@
+name: Fotografie interfaccia
+
+# Solo per controllare l'interfaccia: decifra i sorgenti, apre la finestra vera su un Mac e la fotografa.
+# Non costruisce pacchetti e non pubblica nulla.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  foto:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Decifra i sorgenti
+        env:
+          SOURCE_KEY: ${{ secrets.SOURCE_KEY }}
+        run: |
+          KEY="$(printf '%s' "$SOURCE_KEY" | tr -d ' \r\n')"; export KEY
+          mkdir -p "$RUNNER_TEMP/src"
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:KEY -in build/src.enc | tar -xzf - -C "$RUNNER_TEMP/src"
+          mkdir -p "$RUNNER_TEMP/src/modelli" && cp build/panns_mobilenetv2.npz "$RUNNER_TEMP/src/modelli/"
+          echo "SRC=$RUNNER_TEMP/src" >> "$GITHUB_ENV"
+      - name: Python con tkinter
+        run: |
+          curl -LsSf https://astral.sh/uv/install.sh | sh
+          export PATH="$HOME/.local/bin:$PATH"
+          uv venv --python 3.12 "$RUNNER_TEMP/venv"
+          uv pip install --python "$RUNNER_TEMP/venv/bin/python" numpy scipy certifi
+      - name: Fotografie
+        run: cd "$SRC" && "$RUNNER_TEMP/venv/bin/python" strumenti/foto_finestra.py "$RUNNER_TEMP/foto"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: foto
+          path: ${{ runner.temp }}/foto/*.png
+          retention-days: 3
