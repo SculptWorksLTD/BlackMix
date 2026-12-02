@@ -47,6 +47,9 @@ jobs:
           system_profiler SPDisplaysDataType | grep -i resolution || true
       - name: Fotografie
         run: cd "$SRC" && "$RUNNER_TEMP/venv/bin/python" strumenti/foto_finestra.py "$RUNNER_TEMP/foto"
+      - name: Canzone grande (32 tracce, 4 minuti)
+        continue-on-error: true
+        run: cd "$SRC" && "$RUNNER_TEMP/venv/bin/python" strumenti/prova_grande.py "$RUNNER_TEMP/foto"
       - uses: actions/upload-artifact@v4
         with:
           name: foto
