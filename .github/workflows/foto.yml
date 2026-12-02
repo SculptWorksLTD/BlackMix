@@ -28,6 +28,23 @@ jobs:
           export PATH="$HOME/.local/bin:$PATH"
           uv venv --python 3.12 "$RUNNER_TEMP/venv"
           uv pip install --python "$RUNNER_TEMP/venv/bin/python" numpy scipy certifi
+      - name: Schermo piu' grande (se il Mac virtuale lo permette)
+        continue-on-error: true
+        run: |
+          brew install jakehilborn/jakehilborn/displayplacer >/dev/null 2>&1 || exit 0
+          displayplacer list > "$RUNNER_TEMP/schermi.txt" || exit 0
+          python3 - "$RUNNER_TEMP/schermi.txt" <<'PY'
+          import re, subprocess, sys
+          t = open(sys.argv[1]).read()
+          sid = re.search(r"Persistent screen id: (\S+)", t)
+          modes = [(int(w), int(h)) for w, h in re.findall(r"res:(\d+)x(\d+)", t)]
+          modes = [m for m in modes if m[0] <= 1920]
+          print("modi", sorted(set(modes)))
+          if sid and modes:
+              w, h = max(modes)
+              subprocess.run(["displayplacer", f"id:{sid.group(1)} res:{w}x{h} origin:(0,0) degree:0"])
+          PY
+          system_profiler SPDisplaysDataType | grep -i resolution || true
       - name: Fotografie
         run: cd "$SRC" && "$RUNNER_TEMP/venv/bin/python" strumenti/foto_finestra.py "$RUNNER_TEMP/foto"
       - uses: actions/upload-artifact@v4
