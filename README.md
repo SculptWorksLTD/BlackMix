@@ -31,7 +31,7 @@ l'app (pulsante «Manuale»).
 
 Il riconoscimento di genere e strumenti usa il modello PANNs MobileNetV2 di Kong et al.
 («PANNs: Large-Scale Pretrained Audio Neural Networks for Audio Pattern Recognition», 2020),
-pesi con licenza CC BY 4.0, eseguito sul Mac.
+pesi CC BY 4.0, eseguito sul Mac.
 
 ---
-© 2026 Enrico Migliorati - SculptWorks. Tutti i diritti riservati. Vedi [LICENSE](LICENSE).
+© 2026 Enrico Migliorati - SculptWorks.
