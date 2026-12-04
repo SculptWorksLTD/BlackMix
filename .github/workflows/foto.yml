@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   foto:
-    runs-on: macos-latest
+    runs-on: macos-15-intel   # i Mac arm64 di GitHub sono spesso occupati
     steps:
       - uses: actions/checkout@v4
       - name: Decifra i sorgenti
