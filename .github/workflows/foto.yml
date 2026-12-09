@@ -54,4 +54,4 @@ jobs:
         with:
           name: foto
           path: ${{ runner.temp }}/foto/*.png
-          retention-days: 3
+          retention-days: 1

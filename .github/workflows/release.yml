@@ -13,6 +13,7 @@ on:
 
 permissions:
   contents: write
+  actions: write     # per cancellare i file intermedi appena pubblicata la release
 
 concurrency:
   group: release
@@ -114,7 +115,7 @@ jobs:
         with:
           name: foto-${{ matrix.arch }}
           path: ${{ runner.temp }}/foto/*.png
-          retention-days: 3
+          retention-days: 1
 
       - uses: actions/upload-artifact@v4
         with:
@@ -162,4 +163,11 @@ jobs:
               if [ "$t" != "v$VERSION" ]; then
                 gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/tags/$t" >/dev/null 2>&1 && echo "Tag $t cancellato" || true
               fi
+            done
+      - name: Cancella i file intermedi (la release ha gia' le sue copie)
+        if: always()
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts" --jq '.artifacts[].id' \
+          | while read -r id; do
+              gh api -X DELETE "repos/$GITHUB_REPOSITORY/actions/artifacts/$id" && echo "Cancellato $id" || true
             done
