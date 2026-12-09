@@ -122,6 +122,7 @@ jobs:
           path: |
             ${{ env.SRC }}/build/*.pkg
             ${{ env.SRC }}/build/*-aggiornamento-*.zip
+          retention-days: 1   # servono solo per passare i file al passo di pubblicazione
 
   release:
     needs: [prepara, build]
